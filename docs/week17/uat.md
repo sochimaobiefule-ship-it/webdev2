@@ -1,0 +1,16 @@
+# Week 17 Release UAT & Verification
+
+- **Artifact Tested:** `target/webdev2-0.0.1-SNAPSHOT.jar`
+- **Build & Test Log:** `.\mvnw.cmd clean verify` — 13/13 tests passing (`BUILD SUCCESS`), saved in [build-and-startup-output.txt](evidence/build-and-startup-output.txt)
+- **Runtime Environment:** Java 21.0.8, Spring Boot 3.2.3 on `http://localhost:8080`, MySQL 8.0 on `localhost:3307` (`webdev2_week8` schema using `webdev2_app` with `ddl-auto=validate`)
+
+## Release UAT Scenarios
+
+| Scenario | What Was Tested | Expected Result | Actual Result & Evidence | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. Anonymous Protection & Login** | Opened `http://localhost:8080` unauthenticated, then logged in as `manager_demo`. | Unauthenticated access hides data behind *Authentication Required*; logging in creates a session and loads `MANAGER` controls. | Signed in as `manager_demo (MANAGER)` with welcome banner and active forms. Evidence: [uat-manager-login.png](evidence/uat-manager-login.png) | **PASS** |
+| **2. Authorized CRUD** | Created `Release Monitor` (`REL-17-01`, `Electronics`) as `manager_demo`, then edited price to `$190.00` and stock to `10`. | Record saves to MySQL and updates cleanly in the catalog table. | Banner confirmed `Product #15 (Release Monitor) updated successfully.` (`REL-17-01`, `$190.00`, Stock `10` on Page 2 of 2). Evidence: [uat-authorized-crud.png](evidence/uat-authorized-crud.png) | **PASS** |
+| **3. Filter & Pagination** | Filtered the product list by category `Electronics` and checked page controls. | Only `Electronics` items display and pagination updates to match filtered results. | Displayed all 5 `Electronics` items (`#1`, `#6`, `#7`, `#8`, `#15`) on `Page 1 of 1`. Evidence: [uat-filter-pagination.png](evidence/uat-filter-pagination.png) | **PASS** |
+| **4. Atomic Order Commit & Rollback** | Placed Order `#5` for `Release Monitor (#15)` (Qty `2`, total `$380.00`), then submitted another order with *Simulate post-write failure* checked. | First order commits and deducts stock `10 -> 8`; simulated failure rolls back completely without adding Order `#6` or changing stock. | Order `#5` committed (`$380.00`, `CONFIRMED`); simulated failure showed error alert while `#15` stayed at `Stock: 8`. Evidence: [uat-transaction-commit-rollback.png](evidence/uat-transaction-commit-rollback.png) | **PASS** |
+| **5. Logout & Read-Only Enforcement** | Logged out of `manager_demo` and signed in as `reader_demo` (`READER`). | Write forms are hidden in the UI and `POST`/`PUT`/`DELETE` requests are rejected (`403`) on the backend. | Logged in as `reader_demo (READER)`; catalog and user tables switched to `(Read-Only)` with no mutation forms. Evidence: [uat-logout-reader-readonly.png](evidence/uat-logout-reader-readonly.png) | **PASS** |
+| **6. Restart Persistence** | Stopped the running `.jar` (`Ctrl + C`), restarted it with `java -jar target\webdev2-0.0.1-SNAPSHOT.jar`, and signed back in. | All committed orders and updated inventory survive process restart in MySQL. | After restart, Order `#5` (`$380.00`, `CONFIRMED`) and Product `#15` (`REL-17-01`, `$190.00`, Stock `8`) were still present. Evidence: [uat-restart-persistence.png](evidence/uat-restart-persistence.png) | **PASS** |
